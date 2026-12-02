@@ -6275,29 +6275,36 @@ async function downloadProductPDF(product, optionId = null) {
 
     const pageW = 210;
     const pageH = 297;
-    const margin = 16;
+    const margin = 10;
     const productPdfSettings=window.CatalogSiteSettings?.productPdf||{};
-    const beige = pdfColor(productPdfSettings.background,[246, 239, 228]);
-    const ink = pdfColor(productPdfSettings.textColor,[31, 26, 21]);
-    const terracotta = pdfColor(productPdfSettings.accentColor,[157, 79, 56]);
-    const muted = [108, 96, 82];
+    // Map the original theme defaults to the catalogue palette, retaining custom colours.
+    function themeColor(value, previousDefault, fallback) {
+      return pdfColor(value?.toLowerCase() === previousDefault ? '' : value, fallback);
+    }
+    const paper = themeColor(productPdfSettings.background, '#f6efe4', [255, 255, 255]);
+    const ink = themeColor(productPdfSettings.textColor, '#1f1a15', [23, 23, 23]);
+    const accent = themeColor(productPdfSettings.accentColor, '#9d4f38', [60, 60, 60]);
+    const muted = [95, 95, 95];
 
     function paintPageHeader(kicker) {
-      doc.setFillColor(...beige);
+      doc.setFillColor(...paper);
       doc.rect(0, 0, pageW, pageH, 'F');
       doc.setTextColor(...ink);
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(17);
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(11);
       doc.text(catalogText('productPdf.brand'), margin, 17);
       doc.setFont('helvetica', 'normal');
       doc.setFontSize(8);
-      doc.setTextColor(...terracotta);
+      doc.setTextColor(...accent);
       doc.text(kicker.toUpperCase(), pageW - margin, 16, { align: 'right' });
-      doc.setDrawColor(199, 181, 160);
-      doc.line(margin, 23, pageW - margin, 23);
+      doc.setDrawColor(215, 215, 215);
+      doc.setLineWidth(0.2);
+      doc.line(margin, 21, pageW - margin, 21);
     }
 
     function addFooter() {
+      doc.setDrawColor(215, 215, 215);
+      doc.line(margin, 284, pageW - margin, 284);
       doc.setFont('helvetica', 'normal');
       doc.setFontSize(7.5);
       doc.setTextColor(...muted);
@@ -6314,8 +6321,8 @@ async function downloadProductPDF(product, optionId = null) {
       if(title==='Fotos por color')title=catalogText('productPdf.colorPhotos');
       paintPageHeader(`${product.name} · ${title}`);
       doc.setTextColor(...ink);
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(13);
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(19);
       doc.text(title.toUpperCase(), margin, 34);
 
       const gap = 4;
@@ -6347,12 +6354,10 @@ async function downloadProductPDF(product, optionId = null) {
         const cellY = startY + row * (best.cellHeight + gap);
         const imageX = cellX + (best.cellWidth - best.frameWidth) / 2;
         const imageY = cellY;
-        doc.setDrawColor(199, 181, 160);
-        doc.roundedRect(imageX, imageY, best.frameWidth, best.frameHeight, 1.5, 1.5, 'S');
         drawCoverImage(image, imageX, imageY, best.frameWidth, best.frameHeight);
         doc.setFont('helvetica', 'bold');
         doc.setFontSize(Math.max(6.5, Math.min(9, best.frameWidth / 9)));
-        doc.setTextColor(...terracotta);
+        doc.setTextColor(...accent);
         doc.text(
           image.label || catalogText('productPdf.modelPhoto',{n:index+1}),
           cellX + best.cellWidth / 2,
@@ -6382,16 +6387,16 @@ async function downloadProductPDF(product, optionId = null) {
     paintPageHeader(`${getActiveCollection().name} · ${catalogText('productPdf.info')||'Información del producto'}`);
     let y = 34;
     doc.setTextColor(...ink);
-    doc.setFont('helvetica', 'bold');
+    doc.setFont('helvetica', 'normal');
     doc.setFontSize(24);
-    const titleLines = doc.splitTextToSize(product.name, pageW - margin * 2);
+    const titleLines = doc.splitTextToSize(product.name.toUpperCase(), pageW - margin * 2);
     doc.text(titleLines, margin, y);
     y += titleLines.length * 9 + 2;
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(9);
     doc.setTextColor(...muted);
     doc.text(`${getGenderLabel(product.category)} · ${formatProductSubcategory(product)}`, margin, y);
-    doc.setTextColor(...(product.inStock ? [76, 105, 75] : terracotta));
+    doc.setTextColor(...ink);
     doc.text(getStockLabel(product), pageW - margin, y, { align: 'right' });
     y += 10;
 
@@ -6399,11 +6404,11 @@ async function downloadProductPDF(product, optionId = null) {
       if (!value) return;
       const valueLines = doc.splitTextToSize(String(value), pageW - margin * 2 - 40);
       const blockH = Math.max(12, valueLines.length * 4.5 + 6);
-      doc.setFillColor(255, 250, 241);
-      doc.roundedRect(margin, y, pageW - margin * 2, blockH, 1.5, 1.5, 'F');
+      doc.setDrawColor(215, 215, 215);
+      doc.line(margin, y, pageW - margin, y);
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(7.5);
-      doc.setTextColor(...terracotta);
+      doc.setTextColor(...accent);
       doc.text(label.toUpperCase(), margin + 5, y + 7.5);
       doc.setFont('helvetica', 'normal');
       doc.setFontSize(9);
@@ -6428,9 +6433,9 @@ async function downloadProductPDF(product, optionId = null) {
       y += 11;
 
       function drawTableHeader() {
-        doc.setFillColor(...ink);
+        doc.setFillColor(205, 188, 169);
         doc.rect(margin, y, pageW - margin * 2, 9, 'F');
-        doc.setTextColor(255, 250, 241);
+        doc.setTextColor(20, 20, 20);
         doc.setFont('helvetica', 'bold');
         doc.setFontSize(7.5);
         doc.text(catalogText('productPdf.curveColor'), margin + 4, y + 6);
@@ -6440,7 +6445,7 @@ async function downloadProductPDF(product, optionId = null) {
       }
 
       drawTableHeader();
-      packaging.rows.forEach((row, index) => {
+      packaging.rows.forEach(row => {
         const curve = formatCurve(row, sizes);
         const curveLines = doc.splitTextToSize(curve, 92);
         const rowH = Math.max(10, curveLines.length * 4 + 4);
@@ -6450,10 +6455,8 @@ async function downloadProductPDF(product, optionId = null) {
           y = 32;
           drawTableHeader();
         }
-        if (index % 2 === 0) {
-          doc.setFillColor(255, 250, 241);
-          doc.rect(margin, y, pageW - margin * 2, rowH, 'F');
-        }
+        doc.setDrawColor(215, 215, 215);
+        doc.line(margin, y + rowH, pageW - margin, y + rowH);
         const pieces = getRowPiecesLabel(row);
         doc.setFont('helvetica', 'normal');
         doc.setFontSize(8);
