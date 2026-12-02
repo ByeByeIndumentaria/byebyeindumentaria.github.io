@@ -6316,17 +6316,16 @@ async function downloadProductPDF(product, optionId = null) {
       doc.addImage(image.coverDataUrl, 'JPEG', x, y, width, height, undefined, 'FAST');
     }
 
-    function drawPhotoPage(title, images) {
-      if(title==='Fotos de modelo')title=catalogText('productPdf.modelPhotos');
-      if(title==='Fotos por color')title=catalogText('productPdf.colorPhotos');
+    function drawPhotoPage(images, showColorLabels) {
+      const title = showColorLabels ? catalogText('productPdf.colorPhotos') : catalogText('productPdf.modelPhotos');
       paintPageHeader(`${product.name} · ${title}`);
       doc.setTextColor(...ink);
       doc.setFont('helvetica', 'normal');
       doc.setFontSize(19);
       doc.text(title.toUpperCase(), margin, 34);
 
-      const gap = 4;
-      const labelH = 7;
+      const gap = showColorLabels ? 4 : 2;
+      const labelH = showColorLabels ? 7 : 0;
       const contentTop = 40;
       const contentBottom = 280;
       const contentWidth = pageW - margin * 2;
@@ -6353,8 +6352,9 @@ async function downloadProductPDF(product, optionId = null) {
         const cellX = rowStartX + column * (best.cellWidth + gap);
         const cellY = startY + row * (best.cellHeight + gap);
         const imageX = cellX + (best.cellWidth - best.frameWidth) / 2;
-        const imageY = cellY;
+        const imageY = showColorLabels ? cellY : cellY + (best.cellHeight - best.frameHeight) / 2;
         drawCoverImage(image, imageX, imageY, best.frameWidth, best.frameHeight);
+        if (!showColorLabels) return;
         doc.setFont('helvetica', 'bold');
         doc.setFontSize(Math.max(6.5, Math.min(9, best.frameWidth / 9)));
         doc.setTextColor(...accent);
@@ -6375,11 +6375,11 @@ async function downloadProductPDF(product, optionId = null) {
     }
     if (photoGroups.model.length) {
       startSectionPage();
-      drawPhotoPage('Fotos de modelo', photoGroups.model);
+      drawPhotoPage(photoGroups.model.slice(0, 4), false);
     }
     if (photoGroups.color.length) {
       startSectionPage();
-      drawPhotoPage('Fotos por color', photoGroups.color);
+      drawPhotoPage(photoGroups.color, true);
     }
 
     // Product information deliberately comes after every photo page.
