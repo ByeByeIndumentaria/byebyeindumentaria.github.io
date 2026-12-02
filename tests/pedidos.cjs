@@ -76,6 +76,10 @@ test('Notas de pedidos sincroniza automáticamente los productos publicados desd
   assert.match(app, /async function sincronizarCatalogoAdministrado\(\)/);
   assert.match(app, /CATALOGO\.push\(actualizado\)/);
   assert.match(app, /await sincronizarCatalogoAdministrado\(\)/);
+  assert.match(app, /function fingerprintCatalogoAdministrado\(filas\)/);
+  assert.match(app, /row\.payload \|\| null/);
+  assert.match(app, /setInterval\(actualizarCatalogoPedidos, 10000\)/);
+  assert.match(app, /renderCurvaCaja\(itemSeleccionado\)/);
 });
 
 test('el buscador muestra el catálogo administrado completo, sin el límite histórico de 25 productos', () => {
@@ -84,7 +88,7 @@ test('el buscador muestra el catálogo administrado completo, sin el límite his
   assert.match(appJs, /buscarItems\(elBuscador\.value, Math\.max\(ITEMS\.length, 1\)\)/);
   assert.match(appJs, /addEventListener\("focus", actualizarResultadosBuscador\)/);
   assert.match(appJs, /\$\{catalogoVisible\.length\} productos totales/);
-  assert.match(indexHtml, /app\.js\?v=20261110-shared-commercial-config/);
+  assert.match(indexHtml, /app\.js\?v=20261202-auto-catalog-large-photos/);
 });
 
 test('los productos administrados siguen buscables sin mostrar un cartel especial', () => {
@@ -190,31 +194,42 @@ test('las fotos de pedidos priorizan una imagen vinculada a un botón de color',
   assert.match(app, /primeraFotoDisponible\(imagenesPriorizadasPorColor\(it\)\)/);
 });
 
-test('Invierno 2027 conserva la primera foto de la muestra en notas de pedido', () => {
+test('Notas usa sólo fotos vinculadas a botones de color, también en Invierno 2027', () => {
   const app = fs.readFileSync('pedidos/app.js', 'utf8');
   const helper = app.match(/function imagenesPriorizadasPorColor\(item\) \{[\s\S]*?\n\}/);
   assert(helper, 'falta el selector de fotos para pedidos');
   const imagenesPriorizadasPorColor = Function(`
     function norm(t) { return String(t || '').toLowerCase().trim(); }
-    function indiceFotoVinculadaAColor() { return 2; }
+    function indiceFotoVinculadaAColor(galeria, color) { return color === 'Negro' ? 2 : -1; }
     ${helper[0]}
     return imagenesPriorizadasPorColor;
   `)();
   const fotos = ['muestra.jpg', 'modelo.jpg', 'color.jpg'];
   assert.deepEqual(imagenesPriorizadasPorColor({
     coleccion: 'produccion-invierno-2027',
-    imagenes: fotos,
-    galeria: { sources: fotos }
-  }), fotos);
-  assert.equal(imagenesPriorizadasPorColor({
-    coleccion: 'verano-2027',
     colores: ['Negro'],
     imagenes: fotos,
     galeria: { sources: fotos }
-  })[0], 'color.jpg');
+  }), ['color.jpg']);
+  assert.deepEqual(imagenesPriorizadasPorColor({
+    colores: ['Sin vínculo'],
+    imagenes: fotos,
+    galeria: { sources: fotos }
+  }), []);
   assert.match(app, /coleccion: p\.coleccion \|\| ""/);
   assert.match(app, /coleccion: itemSeleccionado\.coleccion \|\| ""/);
-  assert.match(fs.readFileSync('pedidos/index.html', 'utf8'), /app\.js\?v=20261110-shared-commercial-config/);
+  assert.match(fs.readFileSync('pedidos/index.html', 'utf8'), /app\.js\?v=20261202-auto-catalog-large-photos/);
+});
+
+test('el PDF usa PNG sin fondo, nombres en negrita y fotos de producto grandes', () => {
+  const app = fs.readFileSync('pedidos/app.js', 'utf8');
+  assert.match(app, /function convertirFotoAPngTransparente\(blob\)/);
+  assert.match(app, /canvas\.toDataURL\("image\/png"\)/);
+  assert.match(app, /0: \{ cellWidth: 46 \}/);
+  assert.match(app, /minCellHeight: 50/);
+  assert.match(app, /const maxAncho = 42/);
+  assert.match(app, /const maxAlto = 44/);
+  assert.match(app, /doc\.setFont\("helvetica", "bold"\);\n\s*doc\.setFontSize\(10\.5\)/);
 });
 
 test('WH3125 también queda disponible con curvas completas en notas de pedido', () => {

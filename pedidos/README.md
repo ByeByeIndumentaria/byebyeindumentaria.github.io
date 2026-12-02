@@ -135,9 +135,11 @@ en el navegador usado.
 ## 8. Si el catálogo cambia
 
 Los cambios guardados desde Administración de catálogo se sincronizan con
-Pedidos automáticamente. Si no aparecen, recargá la página y comprobá que
-figure **Base compartida conectada**. No hace falta copiar `script.js` ni
-regenerar archivos manualmente.
+Pedidos automáticamente cada 10 segundos: se incorporan los productos nuevos
+y se reemplazan sus curvas, formatos, colores y opciones de compra cuando se
+editan. La prenda que esté abierta también se actualiza sin volver a buscarla.
+Si no aparecen, comprobá que figure **Base compartida conectada**. No hace
+falta copiar `script.js`, recargar ni regenerar archivos manualmente.
 
 ## 9. Diagnóstico rápido
 
