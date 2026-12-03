@@ -91,9 +91,11 @@ function disableMultipleOptions(){
 function selectOptions(select,values){select.replaceChildren(...values.map(([value,label])=>{const o=el('option',label);o.value=value;return o;}));}
 function parseProductCategories(value){const categories=value.split(',').map(item=>item.trim()).filter(Boolean),unique=[];for(const category of categories)if(!unique.some(item=>model.normalize(item)===model.normalize(category)))unique.push(category);if(!unique.length)throw new Error('Ingresá al menos un tipo de prenda.');if(unique.some(category=>category.length>60||/[<>"`]/.test(category)))throw new Error('Los tipos de prenda no pueden superar 60 caracteres ni incluir signos especiales.');return unique;}
 function galleryFor(p){return p.gallery||{sources:[],colorGalleryIndexByNormalizedColor:{}};}
+function photoPath(src){return String(src||'').split('?')[0];}
 function mergeImportedModelPhotos(product,id=product.id){
   const modelSources=(modelImagesByProductId[id]||[]).map(src=>`${src}?v=20261103-modelos-seleccionados-01`);
-  if(!modelSources.length)return product;
+  if(!modelSources.length||product.galleryOrderManaged)return product;
+  const modelPaths=new Set(modelSources.map(photoPath));
   for(const target of [product,...(product.purchaseOptions||[])]){
     const g=target.gallery||={sources:[],colorGalleryIndexByNormalizedColor:{}},previousSources=[...(g.sources||[])],assignedSources={};
     for(const color of target.colors||product.colors||[]){
@@ -102,13 +104,12 @@ function mergeImportedModelPhotos(product,id=product.id){
       const legacy=Object.entries(g.colorMap||{}).find(([name])=>model.normalize(name)===key);
       if(legacy){const legacyIndex=(g.photoNumbers||[]).indexOf(Number(legacy[1]));if(legacyIndex>=0&&previousSources[legacyIndex])assignedSources[key]=previousSources[legacyIndex];}
     }
-    g.sources=product.galleryOrderManaged
-      ? [...previousSources,...modelSources.filter(src=>!previousSources.includes(src))]
-      : [...modelSources,...previousSources.filter(src=>!modelSources.includes(src))];
+    g.sources=[...modelSources,...previousSources.filter(src=>!modelPaths.has(photoPath(src)))];
     g.colorGalleryIndexByNormalizedColor=Object.fromEntries(Object.entries(assignedSources).map(([color,src])=>[color,g.sources.indexOf(src)]).filter(([,index])=>index>=0));
   }
   return product;
 }
+function catalogRowWithImportedModelPhotos(row){return{...row,payload:mergeImportedModelPhotos(clone(row.payload),Number(row.id))};}
 function loadCardImage(img){
   const src=img.dataset.src;if(!src)return;delete img.dataset.src;
   img.onerror=()=>{if(img.dataset.retried)return;img.dataset.retried='true';const separator=src.includes('?')?'&':'?';setTimeout(()=>{img.src=`${src}${separator}retry=${Date.now()}`;},250);};
@@ -186,7 +187,7 @@ async function saveCollection(event){
 }
 async function loadRecords(){
   const next=new Map(seed.products.map(p=>[p.id,{id:p.id,payload:mergeImportedModelPhotos(p,p.id),version:0}]));
-  if(api.configured&&!preview){for(const r of await api.list())next.set(Number(r.id),r);}
+  if(api.configured&&!preview){for(const r of await api.list())next.set(Number(r.id),catalogRowWithImportedModelPhotos(r));}
   records=next;renderCards();
 }
 function renderCards(){
@@ -205,7 +206,7 @@ async function setArchived(id,archived){
   if(archiveBusy||preview)return;const row=records.get(id);if(!row)return;
   if(archived&&!confirm(`¿Archivar ${row.payload.name}? Dejará de verse en el catálogo, pero se puede restaurar.`))return;
   archiveBusy=true;notice(archived?'Archivando producto…':'Restaurando producto…');
-  try{const payload=clone(row.payload);payload.archived=archived;const result=await api.save(id,row.version,payload);const [persisted]=await api.getProducts([id]);if(!persisted||persisted.version!==result.version)throw new Error('No se pudo verificar el cambio.');records.set(id,persisted);renderCards();notice(archived?'Producto archivado. Podés recuperarlo desde “Ver archivados”.':'Producto restaurado y nuevamente visible.');}
+  try{const payload=clone(row.payload);payload.archived=archived;const result=await api.save(id,row.version,payload);const [persisted]=await api.getProducts([id]);if(!persisted||persisted.version!==result.version)throw new Error('No se pudo verificar el cambio.');records.set(id,catalogRowWithImportedModelPhotos(persisted));renderCards();notice(archived?'Producto archivado. Podés recuperarlo desde “Ver archivados”.':'Producto restaurado y nuevamente visible.');}
   catch(error){notice(error.message);}finally{archiveBusy=false;}
 }
 async function openHistory(id){
@@ -231,13 +232,13 @@ async function restoreHistory(id,targetVersion){
   try{
     const result=await api.restore(id,targetVersion,current.version),[persisted]=await api.getProducts([id]);
     if(!persisted||persisted.version!==result.version)throw new Error('La restauración se recibió, pero no se pudo verificar. Recargá antes de volver a intentar.');
-    records.set(id,persisted);$('history-dialog').close();renderCards();notice(`Versión ${targetVersion} restaurada y verificada. El catálogo se actualizará en unos segundos.`);
+    records.set(id,catalogRowWithImportedModelPhotos(persisted));$('history-dialog').close();renderCards();notice(`Versión ${targetVersion} restaurada y verificada. El catálogo se actualizará en unos segundos.`);
   }catch(error){notice(error.message||'No se pudo restaurar la versión.');}
   finally{historyBusy=false;}
 }
 async function openEditor(id,curve=false){
   if(id!=null&&api.configured&&!preview){
-    try{const [latest]=await api.getProducts([Number(id)]);if(latest)records.set(Number(id),latest);}
+    try{const [latest]=await api.getProducts([Number(id)]);if(latest)records.set(Number(id),catalogRowWithImportedModelPhotos(latest));}
     catch(e){notice('No se pudo cargar la última versión. '+e.message);return;}
   }
   resetPhotos();savedPackaging.clear();currentGroup=0;galleryDirty=false;editingId=id;version=id==null?0:records.get(id).version;
@@ -285,7 +286,7 @@ async function optimizeExistingPhotos(){
     for(const url of [...new Set(affected.flatMap(row=>adminPhotoUrls(row.payload)))]){notice(`Optimizando fotos… ${reviewed+1} de ${total}`);const response=await fetch(url);if(!response.ok)throw new Error('No se pudo descargar una foto existente.');const original=await response.blob(),result=await imageOptimizer.optimize(original);before+=original.size;
       if(result.changed&&result.blob.type==='image/webp'&&result.blob.size<original.size*.95){const next=await api.upload(result.blob);replacements.set(url,next);after+=result.blob.size;optimized++;}else after+=original.size;reviewed++;
     }
-    let saved=0;for(const row of affected){const payload=clone(row.payload);let changed=false;for(const from of adminPhotoUrls(payload)){const to=replacements.get(from);if(to){replacePhotoUrl(payload,from,to);changed=true;}}if(!changed)continue;notice(`Actualizando productos… ${saved+1}`);const result=await api.save(Number(row.id),row.version,payload);records.set(Number(result.id),result);saved++;}
+    let saved=0;for(const row of affected){const payload=clone(row.payload);let changed=false;for(const from of adminPhotoUrls(payload)){const to=replacements.get(from);if(to){replacePhotoUrl(payload,from,to);changed=true;}}if(!changed)continue;notice(`Actualizando productos… ${saved+1}`);const result=await api.save(Number(row.id),row.version,payload);records.set(Number(result.id),catalogRowWithImportedModelPhotos(result));saved++;}
     renderCards();notice(`Listo: ${optimized} fotos optimizadas en ${saved} productos (${bytes(before)} → ${bytes(after)}).`);
   }catch(error){notice(`La optimización se detuvo después de revisar ${reviewed} fotos. ${error.message||error}`);}
   finally{photoMaintenanceBusy=false;$('optimize-photos').disabled=false;$('add-product').disabled=false;}
@@ -352,7 +353,7 @@ async function save(event){event.preventDefault();if(preview||busy||uploads)retu
     const result=await api.save(editingId,version,payload);
     const [persisted]=await api.getProducts([Number(result.id)]);
     if(!persisted||persisted.version!==result.version||JSON.stringify(persisted.payload)!==JSON.stringify(result.payload))throw new Error('El servidor recibió el cambio, pero no pudimos verificarlo. No cierres esta ventana y volvé a intentar en unos segundos.');
-    records.set(Number(persisted.id),persisted);version=persisted.version;dirty=false;$('editor').close();resetPhotos();editing=null;renderCards();notice('Publicado y verificado en la nube. El catálogo se actualizará en unos segundos.');
+    records.set(Number(persisted.id),catalogRowWithImportedModelPhotos(persisted));version=persisted.version;dirty=false;$('editor').close();resetPhotos();editing=null;renderCards();notice('Publicado y verificado en la nube. El catálogo se actualizará en unos segundos.');
   }catch(e){message(e);}finally{busy=false;$('save').disabled=preview;}
 }
 ensurePriceFields();
