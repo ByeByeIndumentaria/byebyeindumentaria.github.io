@@ -521,6 +521,13 @@ const PRECIOS_POR_NOMBRE = [{"codigo":"","nombre":"Cumiana Jacket","descripcion"
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.112.4/dist/umd/supabase.min.js" crossorigin="anonymous"></script>
 <script src="../catalog-config.js?v=20261007-pedidos-sync"></script>
 <script src="../catalog-api.js?v=20261104-verified-save"></script>
-<script src="app.js?v=20261202-auto-catalog-large-photos"></script>
+<script>
+// La página de pedidos cambia junto con el catálogo. Cargar siempre el código
+// vigente evita que una publicación recién hecha reutilice una copia anterior
+// guardada por el navegador o por la CDN.
+const pedidosApp = document.createElement("script");
+pedidosApp.src = `app.js?v=${Date.now()}`;
+document.body.appendChild(pedidosApp);
+</script>
 </body>
 </html>

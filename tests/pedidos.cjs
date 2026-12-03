@@ -88,7 +88,7 @@ test('el buscador muestra el catálogo administrado completo, sin el límite his
   assert.match(appJs, /buscarItems\(elBuscador\.value, Math\.max\(ITEMS\.length, 1\)\)/);
   assert.match(appJs, /addEventListener\("focus", actualizarResultadosBuscador\)/);
   assert.match(appJs, /\$\{catalogoVisible\.length\} productos totales/);
-  assert.match(indexHtml, /app\.js\?v=20261202-auto-catalog-large-photos/);
+  assert.match(indexHtml, /pedidosApp\.src = `app\.js\?v=\$\{Date\.now\(\)\}`/);
 });
 
 test('los productos administrados siguen buscables sin mostrar un cartel especial', () => {
@@ -194,6 +194,75 @@ test('las fotos de pedidos priorizan una imagen vinculada a un botón de color',
   assert.match(app, /primeraFotoDisponible\(imagenesPriorizadasPorColor\(it\)\)/);
 });
 
+test('una galería mezclada jamás deja pasar fotos de modelo a pantalla, pedido o PDF', () => {
+  const app = fs.readFileSync('pedidos/app.js', 'utf8');
+  const indice = app.match(/function indiceFotoVinculadaAColor\(galeria, color\) \{[\s\S]*?\n\}\n\nfunction imagenesPriorizadasPorColor/);
+  const selector = app.match(/function imagenesPriorizadasPorColor\(item\) \{[\s\S]*?\n\}/);
+  assert(indice && selector);
+  const imagenesPriorizadasPorColor = Function(`
+    function quitarAcentos(t) { return (t || '').normalize('NFD').replace(/[\\u0300-\\u036f]/g, ''); }
+    function norm(t) { return quitarAcentos(String(t || '')).toLowerCase().trim(); }
+    ${indice[0].replace(/\n\nfunction imagenesPriorizadasPorColor$/, '')}
+    ${selector[0]}
+    return imagenesPriorizadasPorColor;
+  `)();
+  const sources = [
+    'foto-subida-de-modelo.webp',
+    'images/prod_158_model_2.jpg',
+    'images/prod_158_model_3.jpg',
+    'images/prod_158_model_1.jpg',
+    'otra-foto-de-modelo.webp',
+    'images/prod_158_1.jpg',
+    'images/prod_158_2.jpg',
+    'images/prod_158_3.jpg',
+    'images/prod_158_4.jpg'
+  ];
+  assert.deepEqual(imagenesPriorizadasPorColor({
+    colores: ['Negro/Camel', 'Oliva/Azul', 'Marino/Rojo', 'Beige/Oliva'],
+    galeria: {
+      sources,
+      colorGalleryIndexByNormalizedColor: {
+        'negro/camel': 5, 'oliva/azul': 6, 'marino/rojo': 7, 'beige/oliva': 8
+      }
+    }
+  }), sources.slice(5));
+  assert.match(app, /actualizarFotoSeleccion[\s\S]*imagenesPriorizadasPorColor\(itemSeleccionado\)/);
+  assert.match(app, /celdaFotoHTML\(imagenesPriorizadasPorColor\(it\)/);
+  assert.match(app, /primeraFotoDisponible\(imagenesPriorizadasPorColor\(it\)\)/);
+});
+
+test('Notas prioriza colores con contraste y protege las prendas blancas con fondo neutro', () => {
+  const app = fs.readFileSync('pedidos/app.js', 'utf8');
+  const indice = app.match(/function indiceFotoVinculadaAColor\(galeria, color\) \{[\s\S]*?\n\}\n\nfunction esColorDemasiadoClaroParaPedido/);
+  const claro = app.match(/function esColorDemasiadoClaroParaPedido\(color\) \{[\s\S]*?\n\}/);
+  const selector = app.match(/function imagenesPriorizadasPorColor\(item\) \{[\s\S]*?\n\}/);
+  assert(indice && claro && selector);
+  const imagenesPriorizadasPorColor = Function(`
+    function quitarAcentos(t) { return (t || '').normalize('NFD').replace(/[\\u0300-\\u036f]/g, ''); }
+    function norm(t) { return quitarAcentos(String(t || '')).toLowerCase().trim(); }
+    ${indice[0].replace(/\n\nfunction esColorDemasiadoClaroParaPedido$/, '')}
+    ${claro[0]}
+    ${selector[0]}
+    return imagenesPriorizadasPorColor;
+  `)();
+  assert.deepEqual(imagenesPriorizadasPorColor({
+    colores: ['Blanco', 'Gris Melange', 'Negro'],
+    galeria: {
+      sources: ['blanco.jpg', 'gris.jpg', 'negro.jpg'],
+      colorGalleryIndexByNormalizedColor: { blanco: 0, 'gris melange': 1, negro: 2 }
+    }
+  }), ['gris.jpg', 'negro.jpg', 'blanco.jpg']);
+  assert.deepEqual(imagenesPriorizadasPorColor({
+    colores: ['Blanco/Negro', 'Blanco'],
+    galeria: {
+      sources: ['combinado.jpg', 'blanco.jpg'],
+      colorGalleryIndexByNormalizedColor: { 'blanco/negro': 0, blanco: 1 }
+    }
+  }), ['combinado.jpg', 'blanco.jpg']);
+  assert.match(app, /doc\.setFillColor\(242, 242, 238\)/);
+  assert.match(app, /doc\.roundedRect\(data\.cell\.x \+ 2, data\.cell\.y \+ 2/);
+});
+
 test('Notas usa sólo fotos vinculadas a botones de color, también en Invierno 2027', () => {
   const app = fs.readFileSync('pedidos/app.js', 'utf8');
   const helper = app.match(/function imagenesPriorizadasPorColor\(item\) \{[\s\S]*?\n\}/);
@@ -218,7 +287,7 @@ test('Notas usa sólo fotos vinculadas a botones de color, también en Invierno 
   }), []);
   assert.match(app, /coleccion: p\.coleccion \|\| ""/);
   assert.match(app, /coleccion: itemSeleccionado\.coleccion \|\| ""/);
-  assert.match(fs.readFileSync('pedidos/index.html', 'utf8'), /app\.js\?v=20261202-auto-catalog-large-photos/);
+  assert.match(fs.readFileSync('pedidos/index.html', 'utf8'), /pedidosApp\.src = `app\.js\?v=\$\{Date\.now\(\)\}`/);
 });
 
 test('el PDF usa PNG sin fondo, nombres en negrita y fotos de producto grandes', () => {

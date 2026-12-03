@@ -773,6 +773,14 @@ function indiceFotoVinculadaAColor(galeria, color) {
   return indicePorNumero >= 0 ? indicePorNumero : (numeroFoto > 0 ? numeroFoto - 1 : -1);
 }
 
+function esColorDemasiadoClaroParaPedido(color) {
+  const partes = norm(color).split(/[\/+,&-]+/).map(parte => parte.trim()).filter(Boolean);
+  if (!partes.length) return false;
+  const claros = new Set(["blanco", "white", "off white", "offwhite", "blanco roto", "crudo", "marfil", "tiza"]);
+  // Una combinación Blanco/Negro sigue siendo útil porque conserva contraste.
+  return partes.every(parte => claros.has(parte));
+}
+
 function imagenesPriorizadasPorColor(item) {
   const galeria = item?.galeria;
   const imagenes = (galeria?.sources?.length ? galeria.sources : (item?.imagenes || [])).filter(Boolean);
@@ -784,6 +792,7 @@ function imagenesPriorizadasPorColor(item) {
     : null;
   const colores = [variante, ...(item.colores || []), ...(item.coloresProducto || [])]
     .filter((color, indice, lista) => color && lista.findIndex(otro => norm(otro) === norm(color)) === indice);
+  colores.sort((a, b) => Number(esColorDemasiadoClaroParaPedido(a)) - Number(esColorDemasiadoClaroParaPedido(b)));
   const vinculadas = [];
   for (const color of colores) {
     const indice = indiceFotoVinculadaAColor(galeria, color);
@@ -1659,6 +1668,10 @@ document.getElementById("btn-pdf").addEventListener("click", async () => {
           const foto = fotos[data.row.index];
           if (!foto) return;
           try {
+            // Una placa neutra mantiene visibles las prendas blancas o muy
+            // claras sin volver a introducir el fondo original de la foto.
+            doc.setFillColor(242, 242, 238);
+            doc.roundedRect(data.cell.x + 2, data.cell.y + 2, data.cell.width - 4, data.cell.height - 4, 1.5, 1.5, "F");
             const props = doc.getImageProperties(foto);
             const maxAncho = 42;
             const maxAlto = 44;
