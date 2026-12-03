@@ -251,14 +251,35 @@ test('Notas prioriza colores con contraste y protege las prendas blancas con fon
       sources: ['blanco.jpg', 'gris.jpg', 'negro.jpg'],
       colorGalleryIndexByNormalizedColor: { blanco: 0, 'gris melange': 1, negro: 2 }
     }
-  }), ['gris.jpg', 'negro.jpg', 'blanco.jpg']);
+  }), ['negro.jpg', 'gris.jpg']);
   assert.deepEqual(imagenesPriorizadasPorColor({
     colores: ['Blanco/Negro', 'Blanco'],
     galeria: {
       sources: ['combinado.jpg', 'blanco.jpg'],
       colorGalleryIndexByNormalizedColor: { 'blanco/negro': 0, blanco: 1 }
     }
-  }), ['combinado.jpg', 'blanco.jpg']);
+  }), ['combinado.jpg']);
+  assert.equal(imagenesPriorizadasPorColor({
+    colores: ['Blanco', 'Celeste', 'Amarillo', 'Beige', 'Negro'],
+    galeria: {
+      sources: Array.from({length:10}, (_,i) => `prod_3_${i+1}.jpg`),
+      colorGalleryIndexByNormalizedColor: { beige: 5, negro: 9, blanco: 7, celeste: 8, amarillo: 6 }
+    }
+  })[0], 'prod_3_10.jpg');
+  assert.equal(imagenesPriorizadasPorColor({
+    colores: ['Blanco', 'Beige', 'Chocolate', 'Oliva', 'Negro'],
+    galeria: {
+      sources: Array.from({length:8}, (_,i) => `prod_16_${i+1}.jpg`),
+      colorGalleryIndexByNormalizedColor: { beige: 4, negro: 3, oliva: 6, blanco: 5, chocolate: 7 }
+    }
+  })[0], 'prod_16_8.jpg');
+  assert.equal(imagenesPriorizadasPorColor({
+    colores: ['Blanco', 'Beige', 'Melange', 'Celeste', 'Petróleo', 'Marino', 'Negro'],
+    galeria: {
+      sources: ['prod_45_1.jpg','prod_45_2.jpg','prod_45_3.jpg','prod_45_4.jpg','prod_45_5.jpg','prod_45_6.jpg','prod_45_8.jpg','prod_45_9.jpg','subida.webp'],
+      colorGalleryIndexByNormalizedColor: { beige: 5, negro: 2, blanco: 4, marino: 3, celeste: 7, melange: 8, petroleo: 6 }
+    }
+  })[0], 'prod_45_8.jpg');
   assert.match(app, /doc\.setFillColor\(232, 233, 230\)/);
   assert.match(app, /doc\.setDrawColor\(202, 204, 199\)/);
   assert.match(app, /doc\.roundedRect\(data\.cell\.x \+ 2, data\.cell\.y \+ 2/);
@@ -271,6 +292,7 @@ test('Notas usa sólo fotos vinculadas a botones de color, también en Invierno 
   const imagenesPriorizadasPorColor = Function(`
     function norm(t) { return String(t || '').toLowerCase().trim(); }
     function indiceFotoVinculadaAColor(galeria, color) { return color === 'Negro' ? 2 : -1; }
+    function esColorDemasiadoClaroParaPedido() { return 0; }
     ${helper[0]}
     return imagenesPriorizadasPorColor;
   `)();

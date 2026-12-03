@@ -787,11 +787,19 @@ function indiceFotoVinculadaAColor(galeria, color) {
 }
 
 function esColorDemasiadoClaroParaPedido(color) {
-  const partes = norm(color).split(/[\/+,&-]+/).map(parte => parte.trim()).filter(Boolean);
-  if (!partes.length) return false;
-  const claros = new Set(["blanco", "white", "off white", "offwhite", "blanco roto", "crudo", "marfil", "tiza"]);
-  // Una combinación Blanco/Negro sigue siendo útil porque conserva contraste.
-  return partes.every(parte => claros.has(parte));
+  const normalizado = norm(color);
+  const partes = normalizado.split(/[\/+,&-]+/).map(parte => parte.trim()).filter(Boolean);
+  if (!partes.length) return 2;
+  const oscuros = ["negro", "black", "marino", "navy", "chocolate", "marron", "cafe", "petroleo", "bordo", "oliva", "militar", "azul oscuro", "gris oscuro", "verde oscuro", "lila oscuro"];
+  // Si una combinación incluye un tono oscuro (por ejemplo Blanco/Negro),
+  // conserva contraste y sirve como foto identificatoria.
+  if (oscuros.some(tono => normalizado.includes(tono))) return 0;
+  const blancos = new Set(["blanco", "white", "off white", "offwhite", "blanco roto", "crudo", "marfil", "tiza"]);
+  if (partes.every(parte => blancos.has(parte))) return 4;
+  const muyClaros = ["beige", "arena", "celeste", "amarillo", "champagne", "avena", "manteca", "natural", "rosa palido", "rosa claro", "gris claro", "camel claro", "verde menta"];
+  if (muyClaros.some(tono => normalizado.includes(tono))) return 3;
+  if (normalizado.includes("melange") || normalizado.includes("pastel") || normalizado.includes("claro")) return 2;
+  return 1;
 }
 
 function imagenesPriorizadasPorColor(item) {
@@ -805,13 +813,18 @@ function imagenesPriorizadasPorColor(item) {
     : null;
   const colores = [variante, ...(item.colores || []), ...(item.coloresProducto || [])]
     .filter((color, indice, lista) => color && lista.findIndex(otro => norm(otro) === norm(color)) === indice);
-  colores.sort((a, b) => Number(esColorDemasiadoClaroParaPedido(a)) - Number(esColorDemasiadoClaroParaPedido(b)));
+  colores.sort((a, b) => esColorDemasiadoClaroParaPedido(a) - esColorDemasiadoClaroParaPedido(b));
   const vinculadas = [];
   for (const color of colores) {
     const indice = indiceFotoVinculadaAColor(galeria, color);
-    if (indice >= 0 && indice < imagenes.length && !vinculadas.includes(imagenes[indice])) vinculadas.push(imagenes[indice]);
+    if (indice >= 0 && indice < imagenes.length && !vinculadas.some(foto => foto.src === imagenes[indice])) {
+      vinculadas.push({ src: imagenes[indice], prioridad: esColorDemasiadoClaroParaPedido(color) });
+    }
   }
-  return vinculadas;
+  // Una prenda blanca sólo puede aparecer si literalmente no existe ninguna
+  // foto de producto vinculada a otro color.
+  const sinBlanco = vinculadas.filter(foto => foto.prioridad < 4);
+  return (sinBlanco.length ? sinBlanco : vinculadas).map(foto => foto.src);
 }
 
 function actualizarFotoSeleccion() {
