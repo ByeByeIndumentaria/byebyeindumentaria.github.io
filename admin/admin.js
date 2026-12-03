@@ -93,19 +93,24 @@ function parseProductCategories(value){const categories=value.split(',').map(ite
 function galleryFor(p){return p.gallery||{sources:[],colorGalleryIndexByNormalizedColor:{}};}
 function photoPath(src){return String(src||'').split('?')[0];}
 function mergeImportedModelPhotos(product,id=product.id){
-  const modelSources=(modelImagesByProductId[id]||[]).map(src=>`${src}?v=20261103-modelos-seleccionados-01`);
-  if(!modelSources.length||product.galleryOrderManaged)return product;
+  const hiddenPaths=new Set((product.hiddenImportedModelPhotos||[]).map(photoPath));
+  const importedSources=(modelImagesByProductId[id]||[]).map(src=>`${src}?v=20261103-modelos-seleccionados-01`);
+  if(!importedSources.length)return product;
+  const modelSources=importedSources.filter(src=>!hiddenPaths.has(photoPath(src)));
   const modelPaths=new Set(modelSources.map(photoPath));
   for(const target of [product,...(product.purchaseOptions||[])]){
-    const g=target.gallery||={sources:[],colorGalleryIndexByNormalizedColor:{}},previousSources=[...(g.sources||[])],assignedSources={};
+    const g=target.gallery||={sources:[],colorGalleryIndexByNormalizedColor:{}},previousSources=[...(g.sources||[])].filter(src=>!hiddenPaths.has(photoPath(src))),assignedSources={};
     for(const color of target.colors||product.colors||[]){
       const key=model.normalize(color),directIndex=g.colorGalleryIndexByNormalizedColor?.[key];
       if(directIndex!=null&&previousSources[directIndex]){assignedSources[key]=previousSources[directIndex];continue;}
       const legacy=Object.entries(g.colorMap||{}).find(([name])=>model.normalize(name)===key);
       if(legacy){const legacyIndex=(g.photoNumbers||[]).indexOf(Number(legacy[1]));if(legacyIndex>=0&&previousSources[legacyIndex])assignedSources[key]=previousSources[legacyIndex];}
     }
-    g.sources=[...modelSources,...previousSources.filter(src=>!modelPaths.has(photoPath(src)))];
-    g.colorGalleryIndexByNormalizedColor=Object.fromEntries(Object.entries(assignedSources).map(([color,src])=>[color,g.sources.indexOf(src)]).filter(([,index])=>index>=0));
+    const previousPaths=new Set(previousSources.map(photoPath));
+    g.sources=product.galleryOrderManaged
+      ? [...previousSources,...modelSources.filter(src=>!previousPaths.has(photoPath(src)))]
+      : [...modelSources,...previousSources.filter(src=>!modelPaths.has(photoPath(src)))];
+    g.colorGalleryIndexByNormalizedColor=Object.fromEntries(Object.entries(assignedSources).map(([color,src])=>[color,g.sources.findIndex(candidate=>photoPath(candidate)===photoPath(src))]).filter(([,index])=>index>=0));
   }
   return product;
 }
@@ -299,7 +304,7 @@ function renderPhotos(){
     const controls=el('div',null,'photo-actions'),up=el('button','←'),down=el('button','→'),remove=el('button','Quitar');up.type=down.type=remove.type='button';up.title='Mover antes';down.title='Mover después';up.disabled=index===0;down.disabled=index===g.sources.length-1;up.onclick=()=>movePhoto(index,index-1);down.onclick=()=>movePhoto(index,index+1);remove.onclick=()=>removePhoto(index);controls.append(up,down,remove);card.append(img,info,controls);list.append(card);});
 }
 function movePhoto(from,to){const g=normalizeGallery(editing),mapped=galleryAssignments(g),[src]=g.sources.splice(from,1);g.sources.splice(to,0,src);remapGallery(g,mapped);galleryDirty=true;dirty=true;renderPhotos();renderColors();}
-function removePhoto(index){const g=normalizeGallery(editing),mapped=galleryAssignments(g),[src]=g.sources.splice(index,1),pending=pendingPhotos.get(src);if(pending){URL.revokeObjectURL(pending.url);pendingPhotos.delete(src);}remapGallery(g,mapped);galleryDirty=true;dirty=true;renderPhotos();renderColors();}
+function removePhoto(index){const g=normalizeGallery(editing),mapped=galleryAssignments(g),[src]=g.sources.splice(index,1),pending=pendingPhotos.get(src),importedPaths=new Set((modelImagesByProductId[editingId]||[]).map(photoPath));if(importedPaths.has(photoPath(src)))editing.hiddenImportedModelPhotos=[...new Set([...(editing.hiddenImportedModelPhotos||[]).map(photoPath),photoPath(src)])];if(pending){URL.revokeObjectURL(pending.url);pendingPhotos.delete(src);}remapGallery(g,mapped);galleryDirty=true;dirty=true;renderPhotos();renderColors();}
 function syncOptionGalleries(p){
   if(!galleryDirty||!p.purchaseOptions?.length)return;const g=normalizeGallery(p),linkedBySource=new Map();for(const [color,index] of Object.entries(g.colorGalleryIndexByNormalizedColor||{})){const src=g.sources[index];if(src){const colors=linkedBySource.get(src)||[];colors.push(color);linkedBySource.set(src,colors);}}
   for(const option of p.purchaseOptions){const allowed=new Set((option.colors||[]).map(model.normalize)),sources=g.sources.filter(src=>!linkedBySource.has(src)||linkedBySource.get(src).some(color=>allowed.has(color)));option.gallery={sources,colorGalleryIndexByNormalizedColor:Object.fromEntries(Object.entries(g.colorGalleryIndexByNormalizedColor||{}).map(([color,index])=>[color,sources.indexOf(g.sources[index])]).filter(([color,index])=>allowed.has(color)&&index>=0))};}
