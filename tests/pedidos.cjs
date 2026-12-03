@@ -259,7 +259,8 @@ test('Notas prioriza colores con contraste y protege las prendas blancas con fon
       colorGalleryIndexByNormalizedColor: { 'blanco/negro': 0, blanco: 1 }
     }
   }), ['combinado.jpg', 'blanco.jpg']);
-  assert.match(app, /doc\.setFillColor\(242, 242, 238\)/);
+  assert.match(app, /doc\.setFillColor\(232, 233, 230\)/);
+  assert.match(app, /doc\.setDrawColor\(202, 204, 199\)/);
   assert.match(app, /doc\.roundedRect\(data\.cell\.x \+ 2, data\.cell\.y \+ 2/);
 });
 
@@ -294,10 +295,12 @@ test('el PDF usa PNG sin fondo, nombres en negrita y fotos de producto grandes',
   const app = fs.readFileSync('pedidos/app.js', 'utf8');
   assert.match(app, /function convertirFotoAPngTransparente\(blob\)/);
   assert.match(app, /canvas\.toDataURL\("image\/png"\)/);
-  assert.match(app, /0: \{ cellWidth: 46 \}/);
-  assert.match(app, /minCellHeight: 50/);
-  assert.match(app, /const maxAncho = 42/);
-  assert.match(app, /const maxAlto = 44/);
+  assert.match(app, /0: \{ cellWidth: 52 \}/);
+  assert.match(app, /minCellHeight: 54/);
+  assert.match(app, /const maxAncho = 48/);
+  assert.match(app, /const maxAlto = 49/);
+  assert.match(app, /normalizado\.imagenes = imagenesPriorizadasPorColor\(normalizado\)/);
+  assert.match(app, /if \(unidadesCurva > 0\) normalizado\.unidadesPorCaja = unidadesCurva/);
   assert.match(app, /doc\.setFont\("helvetica", "bold"\);\n\s*doc\.setFontSize\(10\.5\)/);
 });
 

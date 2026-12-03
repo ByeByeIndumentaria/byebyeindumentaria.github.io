@@ -173,13 +173,13 @@
     padding-top:14px;border-top:1px dashed var(--borde);
   }
   .preview .foto{
-    width:88px;height:88px;flex:0 0 auto;
+    width:124px;height:124px;flex:0 0 auto;
     border:1px solid var(--borde);border-radius:var(--radio);
-    background:var(--crema-2);
+    background:#e8e9e6;padding:4px;box-sizing:border-box;
     display:flex;align-items:center;justify-content:center;
     overflow:hidden;
   }
-  .preview .foto img{width:100%;height:100%;object-fit:cover;}
+  .preview .foto img{width:100%;height:100%;object-fit:contain;}
   .preview .foto .sin{font-size:10px;color:#a89a80;text-align:center;}
   .preview .info{flex:1;min-width:0;}
   .preview .nombre{font-weight:600;font-size:14px;}
@@ -222,9 +222,9 @@
     color:var(--tinta-suave);border-bottom:1px solid var(--borde);padding:6px 6px;
   }
   table#tabla-pedido td{padding:6px 6px;border-bottom:1px solid #ece7dc;vertical-align:middle;}
-  table#tabla-pedido img.miniatura{width:40px;height:40px;object-fit:cover;border-radius:var(--radio);border:1px solid var(--borde);}
+  table#tabla-pedido img.miniatura{width:78px;height:78px;object-fit:contain;background:#e8e9e6;padding:3px;box-sizing:border-box;border-radius:var(--radio);border:1px solid var(--borde);}
   table#tabla-pedido .miniatura-vacia{
-    width:40px;height:40px;border:1px solid var(--borde);border-radius:var(--radio);
+    width:78px;height:78px;border:1px solid var(--borde);border-radius:var(--radio);
     background:var(--crema-2);display:flex;align-items:center;justify-content:center;
     font-size:8px;color:#a89a80;text-align:center;
   }

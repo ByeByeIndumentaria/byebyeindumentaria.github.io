@@ -367,6 +367,17 @@ function normalizarItemPedido(item) {
     packingType: catalogo.packingType,
     enStock: catalogo.enStock
   };
+  // La curva administrada es la fuente de verdad también para pedidos
+  // abiertos o guardados: al cambiarla, actualiza las unidades por caja.
+  const variante = normalizado.varianteStock;
+  const filaVariante = variante && !["TOTAL", "SURTIDO"].includes(variante)
+    ? (normalizado.packaging?.rows || []).find(fila => norm(fila.color) === norm(variante))
+    : null;
+  const unidadesCurva = filaVariante
+    ? unidadesFilaPorCaja(filaVariante)
+    : Number(normalizado.packaging?.totalPieces || 0) ||
+      (normalizado.packaging?.rows || []).reduce((suma, fila) => suma + unidadesFilaPorCaja(fila), 0);
+  if (unidadesCurva > 0) normalizado.unidadesPorCaja = unidadesCurva;
   const productoInventario = inventarioProductos.get(normalizado.productoId);
   if (productoInventario?.tracking_mode === "color" && normalizado.varianteStock) {
     const porColor = unidadesColorPorCaja(normalizado);
@@ -374,6 +385,8 @@ function normalizarItemPedido(item) {
       ? Object.values(porColor).reduce((suma, cantidad) => suma + cantidad, 0)
       : Number(porColor[normalizado.varianteStock] || normalizado.unidadesPorCaja || 0);
   }
+  // Nunca conservar una miniatura vieja o de modelo en un pedido guardado.
+  normalizado.imagenes = imagenesPriorizadasPorColor(normalizado);
   return normalizado;
 }
 
@@ -805,7 +818,7 @@ function actualizarFotoSeleccion() {
   if (!itemSeleccionado) return;
   document.getElementById("preview-foto").innerHTML = construirImgConFallback(
     imagenesPriorizadasPorColor(itemSeleccionado),
-    `style="width:100%;height:100%;object-fit:cover"`,
+    `style="width:100%;height:100%;object-fit:contain"`,
     `<span class="sin">Sin imagen</span>`
   );
 }
@@ -1250,7 +1263,7 @@ function agregarItemAlPedido() {
     codigo: itemSeleccionado.codigo,
     nombre: itemSeleccionado.nombre,
     nombreBase: itemSeleccionado.nombreBase || itemSeleccionado.nombre,
-    imagenes: itemSeleccionado.imagenes,
+    imagenes: imagenesPriorizadasPorColor(itemSeleccionado),
     galeria: itemSeleccionado.galeria || null,
     coleccion: itemSeleccionado.coleccion || "",
     enStock: itemSeleccionado.enStock,
@@ -1466,7 +1479,7 @@ function convertirFotoAPngTransparente(blob) {
     const imagen = new Image();
     imagen.onload = () => {
       try {
-        const maxDimension = 900;
+        const maxDimension = 1200;
         const escala = Math.min(1, maxDimension / Math.max(imagen.naturalWidth, imagen.naturalHeight));
         const ancho = Math.max(1, Math.round(imagen.naturalWidth * escala));
         const alto = Math.max(1, Math.round(imagen.naturalHeight * escala));
@@ -1647,13 +1660,13 @@ document.getElementById("btn-pdf").addEventListener("click", async () => {
       theme: "grid",
       showHead: "everyPage",
       rowPageBreak: "avoid",
-      styles: { font: "helvetica", fontSize: 8, cellPadding: 2.2, valign: "middle", textColor: [55, 55, 55], lineColor: [222, 222, 218], lineWidth: 0.12, minCellHeight: 50 },
+      styles: { font: "helvetica", fontSize: 8, cellPadding: 2.2, valign: "middle", textColor: [55, 55, 55], lineColor: [222, 222, 218], lineWidth: 0.12, minCellHeight: 54 },
       headStyles: { fillColor: [22, 22, 22], textColor: [255, 255, 255], fontStyle: "bold", fontSize: 7, minCellHeight: 9, lineWidth: 0 },
       alternateRowStyles: { fillColor: [249, 249, 247] },
       columnStyles: {
-        0: { cellWidth: 46 },
-        1: { cellWidth: 19, fontStyle: "bold" },
-        2: { cellWidth: 45 },
+        0: { cellWidth: 52 },
+        1: { cellWidth: 18, fontStyle: "bold" },
+        2: { cellWidth: 40 },
         3: { cellWidth: 13, halign: "center", fontStyle: "bold" },
         4: { cellWidth: 14, halign: "center" },
         5: { cellWidth: 21, halign: "right" },
@@ -1670,11 +1683,13 @@ document.getElementById("btn-pdf").addEventListener("click", async () => {
           try {
             // Una placa neutra mantiene visibles las prendas blancas o muy
             // claras sin volver a introducir el fondo original de la foto.
-            doc.setFillColor(242, 242, 238);
-            doc.roundedRect(data.cell.x + 2, data.cell.y + 2, data.cell.width - 4, data.cell.height - 4, 1.5, 1.5, "F");
+            doc.setFillColor(232, 233, 230);
+            doc.setDrawColor(202, 204, 199);
+            doc.setLineWidth(0.25);
+            doc.roundedRect(data.cell.x + 2, data.cell.y + 2, data.cell.width - 4, data.cell.height - 4, 1.5, 1.5, "FD");
             const props = doc.getImageProperties(foto);
-            const maxAncho = 42;
-            const maxAlto = 44;
+            const maxAncho = 48;
+            const maxAlto = 49;
             const escala = Math.min(maxAncho / props.width, maxAlto / props.height);
             const ancho = props.width * escala;
             const alto = props.height * escala;
