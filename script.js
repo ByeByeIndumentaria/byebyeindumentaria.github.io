@@ -6261,6 +6261,19 @@ function safePdfFilename(value) {
     .replace(/^_+|_+$/g, '');
 }
 
+function unbrandedProductPdfFilename(pattern, productName) {
+  const fallback = `${safePdfFilename(productName)}.pdf`;
+  const configured = managedPdfFilename(pattern, { producto: productName }, fallback);
+  // Las configuraciones publicadas antes de este cambio pueden conservar
+  // "ByeBye_{producto}.pdf". Se limpia al descargar para que también esas
+  // versiones produzcan una ficha sin marca, sin exigir una republicación.
+  const cleaned = configured
+    .replace(/bye[\s_-]*bye/gi, '')
+    .replace(/^[\s._-]+/, '')
+    .replace(/[\s_-]+(?=\.pdf$)/i, '');
+  return cleaned && cleaned.toLowerCase() !== '.pdf' ? cleaned : fallback;
+}
+
 async function downloadProductPDF(product, optionId = null) {
   if (!product) return;
   const button = document.getElementById('modal-pdf-btn');
@@ -6305,14 +6318,10 @@ async function downloadProductPDF(product, optionId = null) {
     function paintPageHeader(kicker) {
       doc.setFillColor(...paper);
       doc.rect(0, 0, pageW, pageH, 'F');
-      doc.setTextColor(...ink);
-      doc.setFont('helvetica', 'normal');
-      doc.setFontSize(11);
-      doc.text(catalogText('productPdf.brand'), margin, 17);
       doc.setFont('helvetica', 'normal');
       doc.setFontSize(8);
       doc.setTextColor(...accent);
-      doc.text(kicker.toUpperCase(), pageW - margin, 16, { align: 'right' });
+      doc.text(kicker.toUpperCase(), margin, 16);
       doc.setDrawColor(215, 215, 215);
       doc.setLineWidth(0.2);
       doc.line(margin, 21, pageW - margin, 21);
@@ -6324,7 +6333,6 @@ async function downloadProductPDF(product, optionId = null) {
       doc.setFont('helvetica', 'normal');
       doc.setFontSize(7.5);
       doc.setTextColor(...muted);
-      doc.text(catalogText('productPdf.footer'), margin, 289);
       doc.text(catalogText('productPdf.page',{pagina:doc.internal.getCurrentPageInfo().pageNumber}), pageW - margin, 289, { align: 'right' });
     }
 
@@ -6400,7 +6408,7 @@ async function downloadProductPDF(product, optionId = null) {
 
     // Product information deliberately comes after every photo page.
     startSectionPage();
-    paintPageHeader(`${getActiveCollection().name} · ${catalogText('productPdf.info')||'Información del producto'}`);
+    paintPageHeader(`${product.name} · ${catalogText('productPdf.info')||'Información del producto'}`);
     let y = 34;
     doc.setTextColor(...ink);
     doc.setFont('helvetica', 'normal');
@@ -6492,12 +6500,9 @@ async function downloadProductPDF(product, optionId = null) {
 
     doc.setProperties({
       title: product.name,
-      subject: catalogText('productPdf.subject',{producto:product.name}),
-      author: catalogText('productPdf.brand'),
-      creator: catalogText('productPdf.brand')
+      subject: catalogText('productPdf.subject',{producto:product.name})
     });
-    const productFilename=managedPdfFilename(productPdfSettings.filename,{producto:product.name},`ByeBye_${safePdfFilename(product.name)}.pdf`);
-    doc.save(productFilename||`ByeBye_${safePdfFilename(product.name)}.pdf`);
+    doc.save(unbrandedProductPdfFilename(productPdfSettings.filename, product.name));
     showToast(catalogText('toast.productPdf'));
   } catch (error) {
     console.error('No se pudo generar la ficha PDF', error);

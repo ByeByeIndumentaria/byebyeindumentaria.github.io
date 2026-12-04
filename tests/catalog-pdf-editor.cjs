@@ -10,7 +10,7 @@ test('both catalog PDFs expose real editable texts, colors and filenames',()=>{
   }
   for(const path of ['selectionPdf.filename','selectionPdf.headerColor','selectionPdf.accentColor','productPdf.filename','productPdf.background','productPdf.textColor','productPdf.accentColor'])assert.match(admin,new RegExp(path.replace('.','\\.')));
   assert.match(catalog,/managedPdfFilename\(selectionSettings\.filename/);
-  assert.match(catalog,/managedPdfFilename\(productPdfSettings\.filename/);
+  assert.match(catalog,/unbrandedProductPdfFilename\(productPdfSettings\.filename/);
 });
 
 test('pedido only exposes controls that the catalog applies',()=>{
