@@ -62,10 +62,24 @@ test('los colores informativos también forman parte del PDF', () => {
   const app = fs.readFileSync('pedidos/app.js', 'utf8');
   const html = fs.readFileSync('pedidos/index.html', 'utf8');
   assert.match(app, /preview-colores/);
-  assert.match(app, /`Colores disponibles:\\n\$\{colores\}`/);
-  assert.match(app, /`Formato de venta: \$\{it\.formatoVenta/);
+  assert.match(app, /"COLORES", "TIPO DE CAJA"/);
+  assert.match(app, /coloresYObservacion/);
   assert.match(html, /<th>Colores disponibles<\/th>/);
   assert.match(app, /class="colores-pedido"/);
+});
+
+test('el PDF histórico usa el nuevo formato apaisado sin recuadro en las fotos', () => {
+  const app = fs.readFileSync('pedidos/app.js', 'utf8');
+  assert.match(app, /orientation: "landscape"/);
+  assert.match(app, /\["PRENDA", "CÓDIGO", "PRODUCTO", "COLORES", "TIPO DE CAJA", "CAJAS", "UNID\.", "PRECIO", "SUBTOTAL"\]/);
+  assert.match(app, /function descripcionBrevePedido\(item\)/);
+  assert.match(app, /descripcion: itemSeleccionado\.descripcion/);
+  assert.match(app, /descripcion: catalogo\.descripcion/);
+  const dibujoFoto = app.match(/if \(data\.column\.index === 0\) \{[\s\S]*?\n        \}\n        if \(data\.column\.index === 2\)/);
+  assert(dibujoFoto, 'no se encontró el dibujo de la foto en el PDF');
+  assert.doesNotMatch(dibujoFoto[0], /roundedRect|setFillColor|setDrawColor/);
+  assert.match(dibujoFoto[0], /maxAncho = 48/);
+  assert.match(dibujoFoto[0], /maxAlto = 46/);
 });
 
 test('Notas de pedidos sincroniza automáticamente los productos publicados desde Administración', () => {
@@ -231,7 +245,7 @@ test('una galería mezclada jamás deja pasar fotos de modelo a pantalla, pedido
   assert.match(app, /primeraFotoDisponible\(imagenesPriorizadasPorColor\(it\)\)/);
 });
 
-test('Notas prioriza colores con contraste y protege las prendas blancas con fondo neutro', () => {
+test('Notas prioriza colores con contraste y evita elegir prendas totalmente blancas', () => {
   const app = fs.readFileSync('pedidos/app.js', 'utf8');
   const indice = app.match(/function indiceFotoVinculadaAColor\(galeria, color\) \{[\s\S]*?\n\}\n\nfunction esColorDemasiadoClaroParaPedido/);
   const claro = app.match(/function esColorDemasiadoClaroParaPedido\(color\) \{[\s\S]*?\n\}/);
@@ -286,9 +300,7 @@ test('Notas prioriza colores con contraste y protege las prendas blancas con fon
   assert.match(app, /const fotosPriorizadas = await priorizarFotosPorContenido\(imagenes\)/);
   assert.match(app, /data-foto-pendiente="1"/);
   assert.doesNotMatch(app, /data-placeholder="\$\{placeholderAttr\}" src="\$\{lista\[0\]\}"/);
-  assert.match(app, /doc\.setFillColor\(232, 233, 230\)/);
-  assert.match(app, /doc\.setDrawColor\(202, 204, 199\)/);
-  assert.match(app, /doc\.roundedRect\(data\.cell\.x \+ 2, data\.cell\.y \+ 2/);
+  assert.doesNotMatch(app, /doc\.roundedRect\(data\.cell\.x \+ 2, data\.cell\.y \+ 2/);
 });
 
 test('Notas usa sólo fotos vinculadas a botones de color, también en Invierno 2027', () => {
@@ -324,9 +336,9 @@ test('el PDF usa PNG sin fondo, nombres en negrita y fotos de producto grandes',
   assert.match(app, /function convertirFotoAPngTransparente\(blob\)/);
   assert.match(app, /canvas\.toDataURL\("image\/png"\)/);
   assert.match(app, /0: \{ cellWidth: 52 \}/);
-  assert.match(app, /minCellHeight: 54/);
+  assert.match(app, /minCellHeight: 50/);
   assert.match(app, /const maxAncho = 48/);
-  assert.match(app, /const maxAlto = 49/);
+  assert.match(app, /const maxAlto = 46/);
   assert.match(app, /normalizado\.imagenes = imagenesPriorizadasPorColor\(normalizado\)/);
   assert.match(app, /if \(unidadesCurva > 0\) normalizado\.unidadesPorCaja = unidadesCurva/);
   assert.match(app, /doc\.setFont\("helvetica", "bold"\);\n\s*doc\.setFontSize\(10\.5\)/);
