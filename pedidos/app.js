@@ -12,6 +12,13 @@ function quitarAcentos(t) {
 function norm(t) {
   return quitarAcentos(String(t || "")).toLowerCase().trim();
 }
+function normCodigo(t) {
+  return quitarAcentos(String(t || ""))
+    .toUpperCase()
+    .replace(/[‐‑‒–—−]/g, "-")
+    .replace(/\s+/g, "")
+    .trim();
+}
 function escaparHTML(t) {
   return String(t || "")
     .replaceAll("&", "&amp;")
@@ -569,8 +576,9 @@ function construirItems() {
     const matchGuardado = matches.matches[String(p.id)];
     let codigo = p.codigo || (matchGuardado ? (typeof matchGuardado === "string" ? matchGuardado : matchGuardado.codigo) : null);
     if (codigo) {
-      codigosCatalogo.add(codigo);
-      articulosUsados.add(`${codigo}|${norm(p.nombre)}`);
+      const codigoClave = normCodigo(codigo);
+      codigosCatalogo.add(codigoClave);
+      articulosUsados.add(`${codigoClave}|${norm(p.nombre)}`);
     }
     let precio = null, origen = null;
     if (p.precioReferencia) {
@@ -625,26 +633,18 @@ function construirItems() {
   });
 
   // Artículos de precio que no corresponden a un producto del catálogo.
-  // Se deduplican por código + nombre (no sólo por código), porque algunos
-  // códigos se usan para dos prendas distintas, como Tonara/Tonara Hood.
+  // Una lista de precios nunca debe crear una segunda ficha vacía si el código
+  // ya pertenece a un producto real: las fotos, colores y curvas siempre salen
+  // del catálogo administrado.
   const todosLosArticulos = {};
-  const nombresPorCodigo = {};
-  PRECIOS_BASE.forEach(art => {
-    if (!nombresPorCodigo[art.codigo]) nombresPorCodigo[art.codigo] = new Set();
-    nombresPorCodigo[art.codigo].add(norm(art.nombre));
-  });
-  PRECIOS_BASE.forEach(art => { todosLosArticulos[`${art.codigo}|${norm(art.nombre)}`] = art; });
+  PRECIOS_BASE.forEach(art => { todosLosArticulos[`${normCodigo(art.codigo)}|${norm(art.nombre)}`] = art; });
   Object.values(preciosImportados).forEach(art => {
-    if (art && art.codigo) todosLosArticulos[`${art.codigo}|${norm(art.nombre)}`] = art;
+    if (art && art.codigo) todosLosArticulos[`${normCodigo(art.codigo)}|${norm(art.nombre)}`] = art;
   });
   Object.entries(todosLosArticulos).forEach(([claveArticulo, art]) => {
     if (articulosUsados.has(claveArticulo)) return;
     const codigo = art.codigo;
-    // Si el código ya está en el catálogo y la lista sólo tiene un nombre
-    // para ese código, se trata de la misma prenda con una redacción distinta.
-    // Sólo agregamos una opción adicional cuando la lista confirma que el
-    // código se comparte entre prendas diferentes.
-    if (codigosCatalogo.has(codigo) && (nombresPorCodigo[codigo]?.size || 0) <= 1) return;
+    if (codigosCatalogo.has(normCodigo(codigo))) return;
     const precio = art.precio;
     const origen = "importado";
     items.push({

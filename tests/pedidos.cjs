@@ -82,6 +82,14 @@ test('el PDF histórico usa el nuevo formato apaisado sin recuadro en las fotos'
   assert.match(dibujoFoto[0], /maxAlto = 46/);
 });
 
+test('una lista de precios no crea fichas vacías para productos que ya existen en el catálogo', () => {
+  const app = fs.readFileSync('pedidos/app.js', 'utf8');
+  assert.match(app, /function normCodigo\(t\)/);
+  assert.match(app, /codigosCatalogo\.add\(codigoClave\)/);
+  assert.match(app, /if \(codigosCatalogo\.has\(normCodigo\(codigo\)\)\) return/);
+  assert.doesNotMatch(app, /nombresPorCodigo/);
+});
+
 test('Notas de pedidos sincroniza automáticamente los productos publicados desde Administración', () => {
   const app = fs.readFileSync('pedidos/app.js', 'utf8');
   const html = fs.readFileSync('pedidos/index.html', 'utf8');
