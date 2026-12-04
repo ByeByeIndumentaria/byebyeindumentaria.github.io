@@ -280,6 +280,12 @@ test('Notas prioriza colores con contraste y protege las prendas blancas con fon
       colorGalleryIndexByNormalizedColor: { beige: 5, negro: 2, blanco: 4, marino: 3, celeste: 7, melange: 8, petroleo: 6 }
     }
   })[0], 'prod_45_8.jpg');
+  assert.match(app, /async function puntajeFotoNoBlanca\(src\)/);
+  assert.match(app, /async function priorizarFotosPorContenido\(imagenes\)/);
+  assert.match(app, /foto\.puntaje != null && foto\.puntaje >= 0\.12/);
+  assert.match(app, /const fotosPriorizadas = await priorizarFotosPorContenido\(imagenes\)/);
+  assert.match(app, /data-foto-pendiente="1"/);
+  assert.doesNotMatch(app, /data-placeholder="\$\{placeholderAttr\}" src="\$\{lista\[0\]\}"/);
   assert.match(app, /doc\.setFillColor\(232, 233, 230\)/);
   assert.match(app, /doc\.setDrawColor\(202, 204, 199\)/);
   assert.match(app, /doc\.roundedRect\(data\.cell\.x \+ 2, data\.cell\.y \+ 2/);
