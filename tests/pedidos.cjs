@@ -68,9 +68,9 @@ test('los colores informativos también forman parte del PDF', () => {
   assert.match(app, /class="colores-pedido"/);
 });
 
-test('el PDF histórico usa el nuevo formato apaisado sin recuadro en las fotos', () => {
+test('el PDF histórico usa formato vertical sin recuadro en las fotos', () => {
   const app = fs.readFileSync('pedidos/app.js', 'utf8');
-  assert.match(app, /orientation: "landscape"/);
+  assert.match(app, /orientation: "portrait"/);
   assert.match(app, /\["PRENDA", "CÓDIGO", "PRODUCTO", "COLORES", "TIPO DE CAJA", "CAJAS", "UNID\.", "PRECIO", "SUBTOTAL"\]/);
   assert.match(app, /function descripcionBrevePedido\(item\)/);
   assert.match(app, /descripcion: itemSeleccionado\.descripcion/);
@@ -78,7 +78,7 @@ test('el PDF histórico usa el nuevo formato apaisado sin recuadro en las fotos'
   const dibujoFoto = app.match(/if \(data\.column\.index === 0\) \{[\s\S]*?\n        \}\n        if \(data\.column\.index === 2\)/);
   assert(dibujoFoto, 'no se encontró el dibujo de la foto en el PDF');
   assert.doesNotMatch(dibujoFoto[0], /roundedRect|setFillColor|setDrawColor/);
-  assert.match(dibujoFoto[0], /maxAncho = 48/);
+  assert.match(dibujoFoto[0], /maxAncho = 41/);
   assert.match(dibujoFoto[0], /maxAlto = 46/);
 });
 
@@ -343,13 +343,13 @@ test('el PDF usa PNG sin fondo, nombres en negrita y fotos de producto grandes',
   const app = fs.readFileSync('pedidos/app.js', 'utf8');
   assert.match(app, /function convertirFotoAPngTransparente\(blob\)/);
   assert.match(app, /canvas\.toDataURL\("image\/png"\)/);
-  assert.match(app, /0: \{ cellWidth: 52 \}/);
+  assert.match(app, /0: \{ cellWidth: 45 \}/);
   assert.match(app, /minCellHeight: 50/);
-  assert.match(app, /const maxAncho = 48/);
+  assert.match(app, /const maxAncho = 41/);
   assert.match(app, /const maxAlto = 46/);
   assert.match(app, /normalizado\.imagenes = imagenesPriorizadasPorColor\(normalizado\)/);
   assert.match(app, /if \(unidadesCurva > 0\) normalizado\.unidadesPorCaja = unidadesCurva/);
-  assert.match(app, /doc\.setFont\("helvetica", "bold"\);\n\s*doc\.setFontSize\(10\.5\)/);
+  assert.match(app, /doc\.setFont\("helvetica", "bold"\);\n\s*doc\.setFontSize\(9\.5\)/);
 });
 
 test('WH3125 también queda disponible con curvas completas en notas de pedido', () => {

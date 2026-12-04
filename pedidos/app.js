@@ -1723,12 +1723,14 @@ document.getElementById("btn-pdf").addEventListener("click", async () => {
     await cargarLibreriasPDF();
     const fotos = await Promise.all(pedidoItems.map(it => primeraFotoDisponible(imagenesPriorizadasPorColor(it))));
     const { jsPDF } = window.jspdf;
-    const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
+    const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
     const anchoPagina = doc.internal.pageSize.getWidth();
     const altoPagina = doc.internal.pageSize.getHeight();
     const margen = 12;
     const anchoContenido = anchoPagina - margen * 2;
     const bordeDerecho = anchoPagina - margen;
+    const xTelefono = margen + anchoContenido * 0.45;
+    const xEstado = margen + anchoContenido * 0.77;
     doc.setProperties({
       title: `Pedido ${numero || "-"} - ${cliente}`,
       author: "BYE BYE Indumentaria",
@@ -1760,15 +1762,15 @@ document.getElementById("btn-pdf").addEventListener("click", async () => {
     doc.setFontSize(7.5);
     doc.setTextColor(105, 105, 105);
     doc.text("CLIENTE", 17, 48);
-    doc.text("TELÉFONO", 145, 48);
-    doc.text("ESTADO", 238, 48);
+    doc.text("TELÉFONO", xTelefono, 48);
+    doc.text("ESTADO", xEstado, 48);
     doc.setFontSize(9.5);
     doc.setTextColor(25, 25, 25);
     doc.text(cliente, 17, 55);
     doc.setFont("helvetica", "normal");
     doc.setFontSize(8.5);
-    doc.text(telefono || "-", 145, 55);
-    doc.text(estadoPedido, 238, 55);
+    doc.text(telefono || "-", xTelefono, 55);
+    doc.text(estadoPedido, xEstado, 55);
     doc.setFontSize(7.5);
     doc.setTextColor(95, 95, 95);
     doc.text(`Entrega / transporte: ${transporte || "-"}`, 17, 60);
@@ -1793,19 +1795,19 @@ document.getElementById("btn-pdf").addEventListener("click", async () => {
       theme: "grid",
       showHead: "everyPage",
       rowPageBreak: "avoid",
-      styles: { font: "helvetica", fontSize: 8, cellPadding: 2, valign: "middle", overflow: "linebreak", textColor: [55, 55, 55], lineColor: [222, 222, 218], lineWidth: 0.12, minCellHeight: 50 },
-      headStyles: { fillColor: [22, 22, 22], textColor: [255, 255, 255], fontStyle: "bold", fontSize: 7, minCellHeight: 9, lineWidth: 0 },
+      styles: { font: "helvetica", fontSize: 7, cellPadding: 1.5, valign: "middle", overflow: "linebreak", textColor: [55, 55, 55], lineColor: [222, 222, 218], lineWidth: 0.12, minCellHeight: 50 },
+      headStyles: { fillColor: [22, 22, 22], textColor: [255, 255, 255], fontStyle: "bold", fontSize: 5.8, minCellHeight: 9, lineWidth: 0 },
       alternateRowStyles: { fillColor: [249, 249, 247] },
       columnStyles: {
-        0: { cellWidth: 52 },
-        1: { cellWidth: 20, fontStyle: "bold" },
-        2: { cellWidth: 52 },
-        3: { cellWidth: 40 },
-        4: { cellWidth: 28 },
-        5: { cellWidth: 14, halign: "center", fontStyle: "bold" },
-        6: { cellWidth: 14, halign: "center" },
-        7: { cellWidth: 23, halign: "right" },
-        8: { cellWidth: 30, halign: "right", fontStyle: "bold" }
+        0: { cellWidth: 45 },
+        1: { cellWidth: 18, fontStyle: "bold" },
+        2: { cellWidth: 34 },
+        3: { cellWidth: 27 },
+        4: { cellWidth: 20 },
+        5: { cellWidth: 9, halign: "center", fontStyle: "bold" },
+        6: { cellWidth: 9, halign: "center" },
+        7: { cellWidth: 12, halign: "right" },
+        8: { cellWidth: 12, halign: "right", fontStyle: "bold" }
       },
       didParseCell(data) {
         if (data.section === "body" && data.column.index === 2) data.cell.text = [""];
@@ -1817,7 +1819,7 @@ document.getElementById("btn-pdf").addEventListener("click", async () => {
           if (!foto) return;
           try {
             const props = doc.getImageProperties(foto);
-            const maxAncho = 48;
+            const maxAncho = 41;
             const maxAlto = 46;
             const escala = Math.min(maxAncho / props.width, maxAlto / props.height);
             const ancho = props.width * escala;
@@ -1832,7 +1834,7 @@ document.getElementById("btn-pdf").addEventListener("click", async () => {
           let cursorY = data.cell.y + 8;
           doc.setTextColor(20, 20, 20);
           doc.setFont("helvetica", "bold");
-          doc.setFontSize(10.5);
+          doc.setFontSize(9.5);
           const lineasNombre = doc.splitTextToSize(item.nombre || "Prenda sin nombre", anchoTexto).slice(0, 3);
           doc.text(lineasNombre, data.cell.x + 2.5, cursorY);
           cursorY += lineasNombre.length * 4.5 + 2;
