@@ -5322,6 +5322,10 @@ function loadFirstAvailableImage(sources, imgEl, placeholderEl) {
       imgEl.src = src;
       imgEl.style.display = 'block';
       if (placeholderEl) placeholderEl.style.display = 'none';
+      // Aplicación determinística del encuadre guardado. El observador de
+      // catalog-site.js queda como respaldo para renders externos, pero la
+      // carga normal no depende de tiempos ni del orden de los scripts.
+      window.CatalogPhotoFrames?.apply?.(imgEl);
       resolve(src);
     };
     tester.onerror = tryNextSource;

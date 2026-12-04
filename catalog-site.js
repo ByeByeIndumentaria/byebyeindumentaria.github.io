@@ -243,10 +243,20 @@
       img.style.setProperty('object-fit','contain','important');img.style.setProperty('scale',String(frame.zoom));img.style.setProperty('transform-origin',`${frame.x}% ${frame.y}%`);img.dataset.photoFrame='1';
       if(frame.bg)img.style.setProperty('background-color',frame.bg);else{const src=img.getAttribute('src'),rect=img.getBoundingClientRect();edgeColor(new URL(src,location.href).href,rect.width&&rect.height?rect.width/rect.height:.75).then(color=>{if(color&&img.getAttribute('src')===src&&img.dataset.photoFrame)img.style.setProperty('background-color',color);});}
     }
-    const refreshAll=()=>document.querySelectorAll('.product-card .card-img').forEach(applyFrame);
-    new MutationObserver(records=>{for(const record of records)if(record.target.matches?.('.product-card .card-img'))applyFrame(record.target);}).observe(document.documentElement,{subtree:true,attributes:true,attributeFilter:['src']});
+    const refreshAll=(root=document)=>{
+      if(root?.matches?.('.product-card .card-img'))applyFrame(root);
+      root?.querySelectorAll?.('.product-card .card-img').forEach(applyFrame);
+    };
+    // Las tarjetas se reemplazan completas cada vez que cambia un filtro o
+    // llega una versión nueva desde Administración. Observar sólo cambios de
+    // `src` dejaba fuera las imágenes que ya nacían dentro de una tarjeta
+    // nueva. Cubrimos ambas rutas para que el encuadre siempre se reaplique.
+    new MutationObserver(records=>{for(const record of records){
+      if(record.type==='attributes')applyFrame(record.target);
+      else for(const node of record.addedNodes)refreshAll(node);
+    }}).observe(document.documentElement,{subtree:true,childList:true,attributes:true,attributeFilter:['src']});
     window.addEventListener('catalog-site-preview-product',()=>setTimeout(refreshAll,60));
-    window.CatalogPhotoFrames={refresh:refreshAll};
+    window.CatalogPhotoFrames={refresh:refreshAll,apply:applyFrame};
   })();
     // Mostrar la página cuando ya tiene su diseño (antes se veía un instante el diseño base, beige y terracota).
   const SITE_CACHE='byebye-site-cache-v1';

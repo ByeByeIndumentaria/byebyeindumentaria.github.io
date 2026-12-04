@@ -31,7 +31,7 @@ test('new uploads keep their frame and frames of removed photos are dropped on s
 });
 
 test('both admin screens offer Encuadrar, and the catalog draws the frame on grid photos',()=>{
-  const index=fs.readFileSync('admin/index.html','utf8'),visual=fs.readFileSync('admin/settings.html','utf8'),site=fs.readFileSync('catalog-site.js','utf8');
+  const index=fs.readFileSync('admin/index.html','utf8'),visual=fs.readFileSync('admin/settings.html','utf8'),site=fs.readFileSync('catalog-site.js','utf8'),catalog=fs.readFileSync('script.js','utf8');
   for(const page of [index,visual]){assert.match(page,/photo-frame\.js\?v=/);assert.match(page,/photo-tools\.js\?v=/);assert.match(page,/photo-frame\.css\?v=/);}
   assert.ok(index.indexOf('photo-frame.js')<index.indexOf('admin.js?'));
   assert.match(fs.readFileSync('admin/photo-tools.js','utf8'),/'Encuadrar'/);
@@ -39,4 +39,21 @@ test('both admin screens offer Encuadrar, and the catalog draws the frame on gri
   assert.match(fs.readFileSync('admin/settings.js','utf8'),/PhotoFrames\?\.prune\(payload\)/);
   assert.match(site,/photoFrames/);
   assert.match(site,/setProperty\('scale'/);
+  assert.match(site,/childList:true/);
+  assert.match(site,/record\.addedNodes/);
+  assert.match(site,/CatalogPhotoFrames=\{refresh:refreshAll,apply:applyFrame\}/);
+  assert.match(catalog,/imgEl\.src = src;[\s\S]{0,500}CatalogPhotoFrames\?\.apply\?\.\(imgEl\)/);
+});
+
+test('the three apps share cloud product changes without mixing their image responsibilities',()=>{
+  const admin=fs.readFileSync('admin/admin.js','utf8');
+  const live=fs.readFileSync('catalog-live.js','utf8');
+  const orders=fs.readFileSync('pedidos/app.js','utf8');
+  assert.match(admin,/PhotoFrames\?\.prune\(payload\)/);
+  assert.match(admin,/JSON\.stringify\(persisted\.payload\)!==JSON\.stringify\(result\.payload\)/);
+  assert.match(live,/const p=sanitize\(row\.payload\)/);
+  assert.match(live,/renderProducts\(\)/);
+  assert.match(orders,/fingerprintCatalogoAdministrado/);
+  assert.match(orders,/row\.payload \|\| \{\}/);
+  assert.match(orders,/imagenesPriorizadasPorColor/);
 });
